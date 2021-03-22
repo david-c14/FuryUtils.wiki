@@ -233,3 +233,41 @@ The logs show individual compression frames as groups of 9 lines. The first two 
 We can immediately see that they are different, and the first difference is that our compressor has indeed missed an opportunity to compress data. At compressed location `0000000c`; it stores a single byte `00` : whereas the original compressor found a run of length 18 that it could use at this point. 
 
 It looks as though our compressor is stopping too soon when it searches for sequences, missing out the most recently written byte. Let's fix that and try again.
+
+```
+   FONTT.IMM    Compressed - 25%        10249   2610
+  FURIES.IMM    Compressed - 31%        16649   5316
+   BRUSH.IMM    Compressed - 33%        789     267
+   FONTP.IMM    Compressed - 13%        6089    819
+     FBI.IMM    Compressed - 19%        64009   12317
+ FURIESA.ANM    Compressed - 38%        399     153
+  FURIES.BLK    Compressed - 89%        58      52
+   BRUSH.BLK    Compressed - 90%        10      9
+  FURIES.PAM    Compressed - 64%        768     493
+     FBI.PAM    Compressed - 61%        768     474
+   PASSW.DTA    Compressed - 85%        4504    3872
+    PROT.FRA    Compressed - 93%        75      70
+    PROT.ENG    Compressed - 98%        61      60
+    PROT.ESP    Uncompressed    66
+    PROT.ITA    Compressed - 97%        67      65
+    PROT.FRE    Uncompressed    59
+    PROT.DEU    Compressed - 96%        63      61
+    LANG.TXT    Compressed - 66%        370     245
+```
+
+This yields better looking results: Only one file is showing a difference in size; `FBI.IMM` is one byte larger than the original. 
+
+Looking again at the compressor log for `BRUSH.IMM` we can see that it is now making equivalent decisions. But they are not identical: 
+```
+  0000000a  00000008                          20
+  0000000b  00000009                          00
+  0000000c  0000000a  18  00000ff7  00000009  00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-
+  0000000e  0000001c  09  00000ff7  00000009  00-00-00-00-00-00-00-00-00-
+  00000010  00000025                          01
+  00000011  00000026  03  00000013  00000025  01-01-01-
+  00000013  00000029  18  00000ff7  00000009  00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-
+  00000015  0000003b  04  00000010  00000022  00-00-00-01-
+    13-20-00-f7-ff-f7-f6-01-13-00-f7-ff-10-01-   ____________
+```
+
+At location `0000000e` there is a run of length 9.  The original compressor chose to use a sequence starting at `00000013`, whilst our compressor is using a sequence at `00000009`. This suggests that the original compressor searches down the address space rather than up. So that's another change we can make.
